@@ -5,21 +5,22 @@ use rodio::OutputStreamBuilder;
 use rodio::Sink;
 use rodio::Source;
 use rodio::source::SineWave;
-use std::fs;
 use std::fs::File;
 use std::io;
 use std::io::Write;
 use std::path::Path;
 use std::path::PathBuf;
 use std::sync::mpsc;
+use walkdir::WalkDir;
 
 use std::thread;
 use std::time::Duration;
 fn main() -> io::Result<()> {
     println!("Press Enter to start");
-    let dir = Path::new("C:\\Users\\Admin\\Music\\YOASOBI");
+    let dir = Path::new("C:\\Users\\Admin\\Music\\宇多田光0");
     // let playlist = vec![440.0, 554.0, 659.0, 784.0];
     let playlist = walk_dir(dir)?;
+    // println!("{:?}",playlist);
     let mut app = Player::new();
     app.list = Some(playlist);
     app.index = Some(0);
@@ -28,13 +29,21 @@ fn main() -> io::Result<()> {
 }
 fn walk_dir(dir: &Path) -> io::Result<Vec<PathBuf>> {
     let mut list = vec![];
-    if dir.is_dir() {
-        for entry in fs::read_dir(dir)? {
-            let entry = entry?;
-            let path = entry.path();
-            if path.extension().unwrap() == "flac" {
-                list.push(path);
-            }
+    let walk_iter = WalkDir::new(dir)
+        .min_depth(1)
+        .max_depth(3)
+        .into_iter()
+        .filter_map(|e| e.ok());
+
+    for entry in walk_iter {
+        let path = entry.path();
+        if path.is_dir() {
+            continue;
+        }
+        if let Some(os_str) = path.extension()
+            && os_str == "m4a"
+        {
+            list.push(path.to_path_buf());
         }
     }
     Ok(list)
@@ -50,26 +59,6 @@ struct Player {
 }
 
 impl Player {
-    fn all(&self) {
-        if let Some(list) = self.list.as_deref() {
-            for path in list {
-                let sender = self.events.sender.clone();
-
-                let file = File::open(path).unwrap();
-                // Decode that sound file into a source
-                let source = Decoder::try_from(file)
-                    .unwrap()
-                    // .take_duration(Duration::from_secs(5))
-                    .track_position()
-                    .periodic_access(Duration::from_millis(100), move |src| {
-                        // 首次迭代时以及周期执行的闭包
-                        let dur = src.get_pos();
-                        sender.send(PlayerEvent::Report(Report::Pos(dur))).unwrap();
-                    });
-                self.sink.append(source);
-            }
-        }
-    }
     fn new() -> Self {
         let _stream_handle = OutputStreamBuilder::open_default_stream().unwrap();
         let sink = rodio::Sink::connect_new(_stream_handle.mixer());
@@ -100,7 +89,7 @@ impl Player {
                     if !self.sink.empty() {
                         return;
                     }
-                    self.all();
+                    self.start();
                 }
                 OpEvent::Stop => self.sink.stop(),
                 OpEvent::Switch => {
