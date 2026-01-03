@@ -846,6 +846,7 @@ dependencies = [
  "color-eyre",
  "ratatui",
  "rodio",
+ "walkdir",
 ]
 
 [[package]]
