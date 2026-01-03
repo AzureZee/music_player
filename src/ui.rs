@@ -1,8 +1,5 @@
 use ratatui::{
-    buffer::Buffer,
-    layout::{Alignment, Rect},
-    style::{Color, Stylize},
-    widgets::{Block, BorderType, Paragraph, Widget},
+    buffer::Buffer, layout::{Alignment, Constraint, Layout, Rect}, style::{Color, Style, Stylize}, text::{Line, Span}, widgets::{Block, BorderType, List, ListItem, Paragraph, Widget}
 };
 
 use crate::app::App;
@@ -15,25 +12,20 @@ impl Widget for &App {
     // - https://docs.rs/ratatui/latest/ratatui/widgets/index.html
     // - https://github.com/ratatui/ratatui/tree/master/examples
     fn render(self, area: Rect, buf: &mut Buffer) {
-        let block = Block::bordered()
-            .title("music_player")
-            .title_alignment(Alignment::Center)
-            .border_type(BorderType::Rounded);
+        let layout = Layout::vertical([Constraint::Min(5), Constraint::Length(4)]);
+        let rects = area.layout_vec(&layout);
+        let mut list_items = Vec::<ListItem>::new();
 
-        let text = format!(
-            "This is a tui template.\n\
-                Press `Esc`, `Ctrl-C` or `q` to stop running.\n\
-                Press left and right to increment and decrement the counter respectively.\n\
-                Counter: {}",
-            self.counter
-        );
-
-        let paragraph = Paragraph::new(text)
-            .block(block)
-            .fg(Color::Cyan)
-            .bg(Color::Black)
-            .centered();
-
-        paragraph.render(area, buf);
+        for i in &self.list {
+            list_items.push(ListItem::new(Line::from(Span::styled(
+                format!("item: {}",i),
+                Style::default().fg(Color::Yellow),
+            ))));
+        }
+    
+        let list = List::new(list_items).block(Block::bordered());
+    let block = Block::bordered();
+        list.render(rects[0], buf);
+        block.render(rects[1], buf);
     }
 }
